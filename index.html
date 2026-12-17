@@ -1,3 +1,4 @@
+
 <!doctype html>
 <html lang="ar" dir="rtl">
 <head>
@@ -38,7 +39,7 @@
       script.src = url;
       script.async = true;
       script.onload = () => { if (!settled) { settled = true; clearTimeout(timer); resolve(); } };
-      script.onerror = () => { if (!settled) { settled = true; clearTimeout(timer); script.remove(); reject(new Error('تعذر تحميل المكتبة')); } };
+      script.onerror = () => { if (!settled) { settled = true; clearTimeout(timer); reject(new Error('تعذر تحميل المكتبة')); } };
       document.head.appendChild(script);
     });
   }
@@ -62,13 +63,14 @@
 
   statusEl.textContent = 'تم تحميل المحرك — جارٍ تجهيز اللعبة…';
 
-  // إعدادات مشروع Firebase (mo-chesse-97c4b) — استبدل apiKey و appId بقيم تطبيقك من Firebase Console إذا لزم
   const firebaseConfig = {
-    apiKey: "YOUR_FIREBASE_API_KEY",
+    apiKey: "AIzaSyD7SOrLgghUpwbeB24Kl6P9Lf6gc9foNfo",
     authDomain: "mo-chesse-97c4b.firebaseapp.com",
     projectId: "mo-chesse-97c4b",
     storageBucket: "mo-chesse-97c4b.firebasestorage.app",
-    appId: "YOUR_FIREBASE_APP_ID"
+    messagingSenderId: "165916645287",
+    appId: "1:165916645287:web:f3a4c2e5f5f788fdf4c882",
+    measurementId: "G-4CZXRV2M2G"
   };
 
   const $ = id => document.getElementById(id);
@@ -307,11 +309,18 @@
     }
   }
 
+  function getOrCreateRoomId(){
+    const url=new URL(location.href);
+    let id=url.searchParams.get('room');
+    if(!id){
+      id=Math.random().toString(36).slice(2,8);
+      url.searchParams.set('room',id);
+      history.replaceState(null,'',url.toString());
+    }
+    return id;
+  }
+
   async function startOnline(){
     const configured =
       firebaseConfig.apiKey && !firebaseConfig.apiKey.startsWith('YOUR_') && !firebaseConfig.apiKey.includes('ضع_') &&
-      firebaseConfig.projectId && !firebaseConfig.projectId.startsWith('YOUR_') && !firebaseConfig.projectId.includes('ضع_') &&
-      firebaseConfig.appId && !firebaseConfig.appId.startsWith('YOUR_') && !firebaseConfig.appId.includes('ضع_');
-
-    if(!configured || !window.firebase){
-      o
+      firebaseCo
