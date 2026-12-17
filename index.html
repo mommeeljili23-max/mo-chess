@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>شطرنج أونلاين</title>
+<style>
+:root{color-scheme:light dark;--bg:#f3efe6;--panel:#fffdf8;--ink:#29231d;--edge:#cbb994;--light:#f0dfbd;--dark:#946342;--accent:#397a53;--last-move:#f6d34c55}*{box-sizing:border-box}body{margin:0;min-height:100vh;padding:18px;background:var(--bg);color:var(--ink);font-family:system-ui,Tahoma,sans-serif;display:flex;align-items:center;flex-direction:column}h1{font-size:1.4rem;margin:5px 0}.sub{font-size:.85rem;opacity:.75;text-align:center;margin:3px 0 12px}#status{font-weight:700;text-align:center;min-height:1.7em;margin:4px 0 12px}.layout{width:min(100%,560px)}#board{display:grid;grid-template-columns:repeat(8,1fr);width:100%;aspect-ratio:1;border:4px solid var(--edge);border-radius:8px;overflow:hidden;box-shadow:0 8px 24px #0002}.sq{border:0;border-radius:0;padding:0;display:grid;place-items:center;position:relative;aspect-ratio:1;cursor:pointer}.sq.light{background:var(--light)}.sq.dark{background:var(--dark)}.sq.last-move{box-shadow:inset 0 0 0 999px var(--last-move)}.sq.sel{box-shadow:inset 0 0 0 4px #f6d34c}.sq.hint:after{content:"";position:absolute;width:24%;height:24%;border-radius:50%;background:#f6d34cbb}.sq.capture:after{content:"";position:absolute;inset:4px;border:4px solid #f6d34c;border-radius:50%}.sq:disabled{cursor:default}.piece-svg{width:86%;height:86%;display:block;position:relative;z-index:1;filter:drop-shadow(0 1.5px 1.5px #0005)}.controls{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:14px 0}.controls button,.room button{border:1px solid var(--edge);border-radius:9px;padding:10px 14px;background:var(--panel);color:var(--ink);font:inherit;cursor:pointer}.controls button.primary{background:var(--accent);color:white;border-color:var(--accent)}.room{width:min(100%,560px);background:var(--panel);border:1px solid var(--edge);border-radius:12px;padding:12px;margin-top:5px}.roomline{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.room input{min-width:0;flex:1;padding:10px;border:1px solid var(--edge);border-radius:8px;background:transparent;color:inherit}.small{font-size:.78rem;opacity:.75;line-height:1.7;margin-top:8px}.pill{display:inline-block;padding:3px 8px;border-radius:99px;background:#397a5320;color:var(--accent);font-size:.78rem}.pill.online{background:#2563eb22;color:#2563eb}.hidden{display:none!important}#notice{min-height:1.4em;font-size:.82rem;text-align:center;margin:5px}.overlay{position:fixed;inset:0;background:#0008;display:grid;place-items:center;padding:18px;z-index:20}.dialog{background:var(--panel);color:var(--ink);padding:22px;border-radius:14px;width:min(100%,350px);text-align:center;box-shadow:0 12px 32px #0004}.dialog button{margin:6px;padding:9px 16px;border-radius:8px;border:1px solid var(--edge);background:var(--panel);color:inherit;cursor:pointer;font:inherit}.dialog button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}.promo-choices{display:flex;justify-content:center;gap:8px;margin:12px 0}.promo-btn{width:54px;height:54px;display:grid;place-items:center;border-radius:10px;border:1px solid var(--edge);background:var(--bg);cursor:pointer}
+@media(prefers-color-scheme:dark){:root{--bg:#1d1a16;--panel:#29231d;--ink:#f1e8d9;--edge:#514333;--light:#dfcba7;--dark:#805333;--last-move:#f6d34c40}.pill.online{background:#60a5fa22;color:#93c5fd}}
+</style>
+</head>
+<body>
+<h1>☾ شطرنج أونلاين</h1><div class="sub">العب مع صديقك عبر رابط غرفة خاص</div>
+<div class="layout"><div id="status">جارٍ تجهيز اللعبة…</div><div id="board" aria-label="لوحة الشطرنج"></div>
+<div class="controls"><button id="invite" class="primary">دعوة صديق</button><button id="newGame">لعبة جديدة</button><button id="draw">عرض التعادل</button><button id="resign">استسلام</button><button id="flip">قلب اللوحة</button></div>
+<div id="notice"></div></div>
+<section class="room"><div class="roomline"><span class="pill" id="connection">وضع محلي</span><span id="seat">أنت تلعب محلياً</span></div><p class="small">رابط الغرفة: أرسله إلى صديقك ليدخل معك. أول لاعب أبيض والثاني أسود، وأي لاعب إضافي يدخل للمشاهدة.</p><div class="roomline"><input id="roomLink" readonly aria-label="رابط الغرفة"><button id="copy">نسخ</button></div><p class="small">لتشغيل اللعب عبر الإنترنت: ضع إعدادات Firebase أدناه، وفعّل Anonymous Authentication وCloud Firestore، ثم انشر الملف على استضافة HTTPS. يجب أيضاً ضبط قواعد Firestore؛ ولمنع الغش بشكل قوي استخدم Cloud Functions للتحقق من النقلات. بدون الإعدادات تعمل اللعبة محلياً على الجهاز.</p></section>
+
+<div id="dialogWrap" class="overlay hidden"><div class="dialog"><h3 id="dialogTitle">انتهت اللعبة</h3><p id="dialogText"></p><div id="dialogActions"><button id="dialogClose" class="primary">إغلاق</button></div></div></div>
+
+<div id="promoWrap" class="overlay hidden"><div class="dialog"><h3>اختر قطعة الترقية</h3><p class="small">اختر القطعة التي سيترقي إليها البيدق</p><div id="promoChoices" class="promo-choices"></div></div></div>
+
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script>
+(async function bootChessApp(){
+  const statusEl = document.getElementById('status');
+  const noticeEl = document.getElementById('notice');
+  statusEl.textContent = 'جارٍ تحميل محرك الشطرنج…';
+
+  function loadScript(url, timeoutMs=12000) {
+    return new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      let settled = false;
+      const timer = setTimeout(() => {
+        if (!settled) { settled = true; script.remove(); reject(new Error('انتهت مهلة تحميل المكتبة')); }
+      }, timeoutMs);
+      script.src = url;
+      script.async = true;
+      script.onload = () => { if (!settled) { settled = true; clearTimeout(timer); resolve(); } };
+      script.onerror = () => { if (!settled) { settled = true; clearTimeout(timer); script.remove(); reject(new Error('تعذر تحميل المكتبة')); } };
+      document.head.appendChild(script);
+    });
+  }
+
+  const chessSources = [
+    'https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js',
+    'https://cdn.jsdelivr.net/npm/chess.js@0.10.3/chess.min.js'
+  ];
+
+  let chessLoaded = false;
+  for (const url of chessSources) {
+    try { await loadScript(url); if (typeof window.Chess === 'function') { chessLoaded = true; break; } }
+    catch (e) { /* جرّب المصدر الاحتياطي */ }
+  }
+
+  if (!chessLoaded) {
+    statusEl.textContent = 'تعذر تحميل محرك الشطرنج';
+    noticeEl.textContent = 'تحقق من اتصال الإنترنت ثم أعد فتح الصفحة. يلزم تحميل مكتبة chess.js لبدء اللعبة.';
+    return;
+  }
+
+  statusEl.textContent = 'تم تحميل المحرك — جارٍ تجهيز اللعبة…';
+
+  // إعدادات مشروع Firebase (mo-chesse-97c4b) — استبدل apiKey و appId بقيم تطبيقك من Firebase Console إذا لزم
+  const firebaseConfig = {
+    apiKey: "YOUR_FIREBASE_API_KEY",
+    authDomain: "mo-chesse-97c4b.firebaseapp.com",
+    projectId: "mo-chesse-97c4b",
+    storageBucket: "mo-chesse-97c4b.firebasestorage.app",
+    appId: "YOUR_FIREBASE_APP_ID"
+  };
+
+  const $ = id => document.getElementById(id);
+  let game = new Chess(), db = null, roomRef = null, uid = null, seat = null, online = false, flipped = false, unsubscribe = null, roomId = null, busy = false, lastShownResult = null, lastMove = null, selectedSquare = null;
+  const files = 'abcdefgh';
+
+  function createPieceSvg(color, type){
+    const isW = color === 'w';
+    const fill = isW ? '#fff' : '#111';
+    const stroke = '#000';
+    const detail = isW ? '#000' : '#fff';
+
+    const shapes = {
+      p: `
+        <path d="M 22.5,9 C 20.29,9 18.5,10.79 18.5,13 C 18.5,13.89 18.79,14.71 19.28,15.38 C 17.33,16.5 16,18.59 16,21 C 16,23.03 16.94,24.84 18.41,26.03 C 15.41,27.09 11,31.58 11,39.5 L 34,39.5 C 34,31.58 29.59,27.09 26.59,26.03 C 28.06,24.84 29,23.03 29,21 C 29,18.59 27.67,16.5 25.72,15.38 C 26.21,14.71 26.5,13.89 26.5,13 C 26.5,10.79 24.71,9 22.5,9 z"
+              fill="${fill}" stroke="${stroke}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="miter"/>
+      `,
+      r: `
+        <g fill="${fill}" stroke="${stroke}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M 9,39 L 36,39 L 36,36 L 9,36 L 9,39 z"/>
+          <path d="M 12,36 L 12,32 L 33,32 L 33,36 L 12,36 z"/>
+          <path d="M 11,14 L 11,9 L 15,9 L 15,11 L 20,11 L 20,9 L 25,9 L 25,11 L 30,11 L 30,9 L 34,9 L 34,14"/>
+          <path d="M 34,14 L 31,17 L 14,17 L 11,14"/>
+          <path d="M 31,17 L 31,29.5 L 14,29.5 L 14,17"/>
+          <path d="M 31,29.5 L 32.5,32 L 12.5,32 L 14,29.5"/>
+          <path d="M 11,14 L 34,14" fill="none" stroke="${detail}" stroke-width="1" stroke-linejoin="miter"/>
+          <path d="M 14,17 L 31,17" fill="none" stroke="${detail}" stroke-width="1" stroke-linejoin="miter"/>
+          <path d="M 14,29.5 L 31,29.5" fill="none" stroke="${detail}" stroke-width="1" stroke-linejoin="miter"/>
+          <path d="M 12.5,32 L 32.5,32" fill="none" stroke="${detail}" stroke-width="1" stroke-linejoin="miter"/>
+          <path d="M 12,36 L 33,36" fill="none" stroke="${detail}" stroke-width="1" stroke-linejoin="miter"/>
+        </g>
+      `,
+      b: `
+        <g fill="none" stroke="${stroke}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M 9,36 C 12.39,35.03 19.11,36.43 22.5,34 C 25.89,36.43 32.61,35.03 36,36 C 36,36 37.65,36.54 39,38 C 38.32,38.97 37.35,38.99 36,38.5 C 32.61,37.53 25.89,38.96 22.5,37.5 C 19.11,38.96 12.39,37.53 9,38.5 C 7.65,38.99 6.68,38.97 6,38 C 7.35,36.54 9,36 9,36 z" fill="${fill}"/>
+          <path d="M 15,32 C 17.5,34.5 27.5,34.5 30,32 C 30.5,30.5 30,30 30,30 C 30,27.5 27.5,26 27.5,26 C 33,24.5 33.5,14.5 22.5,10.5 C 11.5,14.5 12,24.5 17.5,26 C 17.5,26 15,27.5 15,30 C 15,30 14.5,30.5 15,32 z" fill="${fill}"/>
+          <path d="M 25,8 A 2.5,2.5 0 1 1 20,8 A 2.5,2.5 0 1 1 25,8 z" fill="${fill}"/>
+          <path d="M 17.5,26 L 27.5,26" stroke="${detail}" stroke-linejoin="miter"/>
+          <path d="M 15,30 L 30,30" stroke="${detail}" stroke-linejoin="miter"/>
+          <path d="M 24.4,15.5 A 3.6,3.6 0 1 0 24.4,22.5 A 2.7,2.7 0 1 1 24.4,15.5 z" fill="${detail}" stroke="none"/>
+        </g>
+      `,
+      n: `
+        <g fill="${fill}" stroke="${stroke}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M 22,10 C 32.5,11 38.5,18 38,39 L 15,39 C 15,30 25,32.5 23,18"/>
+          <path d="M 24,18 C 24.38,20.91 18.45,25.37 16,27 C 13,29 13.18,31.34 11,31 C 9.96,30.06 12.41,27.96 11,28 C 10,28 11.19,29.23 10,30 C 9,30 5.99,31 6,26 C 6,24 12,14 12,14 C 12,14 13.89,12.1 14,10.5 C 13.27,9.51 13.5,8.5 13.5,7.5 C 14.5,6.5 16.5,10 16.5,10 L 18.5,10 C 18.5,10 19.28,8.01 21,7 C 22,7 22,10 22,10 z"/>
+          <path d="M 24.55,10.4 L 24.1,11.85 L 24.6,12 C 27.75,13 30.25,14.49 32.5,18.75 C 34.75,23.01 35.75,29.06 35.25,39 L 35.2,39.5 L 37.45,39.5 L 37.5,39 C 38,28.94 36.62,22.15 34.25,17.66 C 31.88,13.17 28.46,11.02 25.06,10.5 L 24.55,10.4 z" fill="${detail}" stroke="none"/>
+        </g>
+      `,
+      q: `
+        <g fill="${fill}" stroke="${stroke}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M 9,26 C 17.5,24.5 30,24.5 36,26 L 38.5,13.5 L 31,25 L 30.7,10.9 L 25.5,24.5 L 22.5,10 L 19.5,24.5 L 14.3,10.9 L 14,25 L 6.5,13.5 L 9,26 z"/>
+          <path d="M 9,26 C 9,28 10.5,28 11.5,30 C 12.5,31.5 12.5,31 12,33.5 C 10.5,34.5 10.5,36 10.5,36 C 9,37.5 11,38.5 11,38.5 C 17.5,39.5 27.5,39.5 34,38.5 C 34,38.5 35.5,37.5 34,36 C 34,36 34.5,34.5 33,33.5 C 32.5,31 32.5,31.5 33.5,30 C 34.5,28 36,28 36,26 C 27.5,24.5 17.5,24.5 9,26 z"/>
+          <circle cx="6" cy="12" r="2"/>
+          <circle cx="14" cy="9" r="2"/>
+          <circle cx="22.5" cy="8" r="2"/>
+          <circle cx="31" cy="9" r="2"/>
+          <circle cx="39" cy="12" r="2"/>
+          <path d="M 11.5,30 C 15,29 30,29 33.5,30" fill="none" stroke="${detail}"/>
+          <path d="M 12,33.5 C 18,32.5 27,32.5 33,33.5" fill="none" stroke="${detail}"/>
+        </g>
+      `,
+      k: `
+        <g fill="none" stroke="${stroke}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M 24.4,3.8 A 3.6,3.6 0 1 0 24.4,10.8 A 2.7,2.7 0 1 1 24.4,3.8 z" fill="${isW ? '#fff' : '#111'}" stroke="${stroke}" stroke-width="1.2"/>
+          <path d="M 22.5,25 C 22.5,25 27,17.5 25.5,14.5 C 25.5,14.5 24.5,12 22.5,12 C 20.5,12 19.5,14.5 19.5,14.5 C 18,17.5 22.5,25 22.5,25" fill="${fill}"/>
+          <path d="M 11.5,37 C 17,40.5 27,40.5 32.5,37 L 32.5,30 C 32.5,30 41.5,25.5 38.5,19.5 C 34.5,13 25,16 22.5,23.5 L 22.5,27 L 22.5,23.5 C 19,16 9.5,13 6.5,19.5 C 3.5,25.5 11.5,29.5 11.5,29.5 L 11.5,37 z" fill="${fill}"/>
+          <path d="M 11.5,30 C 17,27 27,27 32.5,30" stroke="${detail}"/>
+          <path d="M 11.5,33.5 C 17,30.5 27,30.5 32.5,33.5" stroke="${detail}"/>
+          <path d="M 11.5,37 C 17,34 27,34 32.5,37" stroke="${detail}"/>
+        </g>
+      `
+    };
+
+    const svgNS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(svgNS, 'svg');
+    svg.setAttribute('viewBox', '0 0 45 45');
+    svg.setAttribute('class', 'piece-svg');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.innerHTML = shapes[type] || '';
+    return svg;
+  }
+
+  function setNotice(t){$('notice').textContent=t||''}
+  function showDialog(title,msg){
+    $('dialogTitle').textContent=title;
+    $('dialogText').textContent=msg;
+    $('dialogActions').innerHTML='<button id="dialogClose" class="primary">إغلاق</button>';
+    $('dialogClose').onclick=hideDialog;
+    $('dialogWrap').classList.remove('hidden');
+  }
+  function hideDialog(){$('dialogWrap').classList.add('hidden')}
+
+  function askConfirm(title,msg){
+    return new Promise(resolve=>{
+      $('dialogTitle').textContent=title;
+      $('dialogText').textContent=msg;
+      $('dialogActions').innerHTML='<button id="confirmYes" class="primary">تأكيد</button><button id="confirmNo">إلغاء</button>';
+      $('confirmYes').onclick=()=>{hideDialog();resolve(true)};
+      $('confirmNo').onclick=()=>{hideDialog();resolve(false)};
+      $('dialogWrap').classList.remove('hidden');
+    });
+  }
+
+  function askPromotion(color){
+    return new Promise(resolve=>{
+      const choices = $('promoChoices');
+      choices.innerHTML = '';
+      for (const pieceType of ['q','r','b','n']){
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'promo-btn';
+        btn.setAttribute('aria-label', pieceType);
+        btn.appendChild(createPieceSvg(color, pieceType));
+        btn.onclick = () => { $('promoWrap').classList.add('hidden'); resolve(pieceType); };
+        choices.appendChild(btn);
+      }
+      $('promoWrap').classList.remove('hidden');
+    });
+  }
+
+  function statusTextFor(g){
+    if(g.in_checkmate())return 'كش مات — '+(g.turn()==='w'?'الأسود':'الأبيض')+' فاز!';
+    if(g.in_stalemate())return 'تعادل بالجمود.';
+    if(g.in_draw())return 'انتهت المباراة بالتعادل.';
+    let s=online?(seat==='w'?'أنت الأبيض — ':seat==='b'?'أنت الأسود — ':'أنت مشاهد — '):'';
+    return s+(g.in_check()?'كش! ':'')+'دور '+(g.turn()==='w'?'الأبيض':'الأسود');
+  }
+
+  function statusText(){
+    return statusTextFor(game);
+  }
+
+  function render(){
+    const b=$('board');b.innerHTML='';
+    let squares=[];
+    for(let r=0;r<8;r++)for(let c=0;c<8;c++){let sq=files[c]+(8-r);squares.push(sq)}
+    if(flipped)squares.reverse();
+    const legal=selectedSquare?game.moves({square:selectedSquare,verbose:true}):[];
+    for(const sqName of squares){
+      const file=files.indexOf(sqName[0]),rank=8-Number(sqName[1]),p=game.get(sqName),el=document.createElement('button');
+      el.className='sq '+((file+rank)%2?'dark':'light');
+      el.type='button';
+      el.setAttribute('aria-label',sqName);
+      if(lastMove && (lastMove.from===sqName || lastMove.to===sqName))el.classList.add('last-move');
+      if(sqName===selectedSquare)el.classList.add('sel');
+      if(legal.some(m=>m.to===sqName))el.classList.add(p?'capture':'hint');
+      if(p){el.appendChild(createPieceSvg(p.color,p.type))}
+      el.disabled=busy||game.game_over()||(online&&seat!==game.turn());
+      el.addEventListener('click',()=>tapSquare(sqName));
+      b.appendChild(el);
+    }
+    $('status').textContent=statusText();
+    $('seat').textContent=online?(seat==='w'?'مقعدك: الأبيض':seat==='b'?'مقعدك: الأسود':'مشاهد (للقراءة فقط)'):'أنت تلعب محلياً';
+    const connEl=$('connection');
+    connEl.textContent=online?'متصل أونلاين':'وضع محلي';
+    connEl.classList.toggle('online',online);
+    $('roomLink').value=location.href;
+  }
+
+  async function tapSquare(sq){
+    if(busy||game.game_over()||(online&&seat!==game.turn()))return;
+    const p=game.get(sq);
+    if(!selectedSquare){if(p&&p.color===game.turn()){selectedSquare=sq;render()}return}
+    if(p&&p.color===game.turn()){selectedSquare=sq;render();return}
+    const moves=game.moves({square:selectedSquare,verbose:true});
+    if(!moves.some(m=>m.to===sq)){selectedSquare=null;render();return}
+    let promotion='q';
+    if(moves.some(m=>m.to===sq&&m.flags.includes('p'))){
+      promotion = await askPromotion(game.turn());
+    }
+    const from=selectedSquare;
+    selectedSquare=null;
+    await commitMove(from,sq,promotion);
+  }
+
+  async function commitMove(from,to,promotion){
+    if(!online){
+      const moved=game.move({from,to,promotion});
+      if(!moved)return;
+      lastMove={from,to,promotion};
+      render();
+      if(game.game_over()){const txt=statusText();lastShownResult=txt;showDialog('انتهت اللعبة',txt)}
+      return;
+    }
+    busy=true;render();
+    try{
+      await db.runTransaction(async tx=>{
+        const snap=await tx.get(roomRef);
+        if(!snap.exists)throw Error('الغرفة غير موجودة');
+        const d=snap.data();
+        if(d.result)throw Error('المباراة منتهية بالفعل');
+        const g=new Chess();
+        if(!g.load(d.fen))throw Error('حالة اللعبة غير صالحة');
+        if(d.players?.[g.turn()]!==uid)throw Error('ليس دورك');
+        const result=g.move({from,to,promotion});
+        if(!result)throw Error('نقلة غير قانونية');
+        const resultText=g.game_over()?statusTextFor(g):null;
+        tx.update(roomRef,{
+          fen:g.fen(),
+          result:resultText,
+          drawOffer:null,
+          updatedAt:firebase.firestore.FieldValue.serverTimestamp(),
+          lastMove:{from,to,promotion}
+        });
+      });
+      setNotice('');
+    }catch(e){setNotice(e.message||'تعذر إرسال النقلة')}
+    finally{busy=false;render()}
+  }
+
+  function syncFromDoc(d){
+    if(!d||!d.fen)return;
+    const g=new Chess();
+    if(g.load(d.fen)){
+      game=g;
+      if(game.history().length===0 && !d.lastMove)lastMove=null;
+      else if(d.lastMove && d.lastMove.from && d.lastMove.to)lastMove=d.lastMove;
+    }
+    const prevSeat=seat;
+    seat=d.players?.w===uid?'w':d.players?.b===uid?'b':null;
+    if(prevSeat===null && seat==='b' && !flipped){flipped=true;}
+    selectedSquare=null;
+    render();
+    if(d.drawOffer&&d.drawOffer!==uid){
+      $('draw').textContent='قبول التعادل';
+      $('draw').dataset.offer='yes';
+    }else{
+      $('draw').textContent='عرض التعادل';
+      delete $('draw').dataset.offer;
+    }
+    if(d.result){
+      if(d.result!==lastShownResult){lastShownResult=d.result;showDialog('انتهت المباراة',d.result)}
+    }else{
+      lastShownResult=null;
+    }
+  }
+
+  async function startOnline(){
+    const configured =
+      firebaseConfig.apiKey && !firebaseConfig.apiKey.startsWith('YOUR_') && !firebaseConfig.apiKey.includes('ضع_') &&
+      firebaseConfig.projectId && !firebaseConfig.projectId.startsWith('YOUR_') && !firebaseConfig.projectId.includes('ضع_') &&
+      firebaseConfig.appId && !firebaseConfig.appId.startsWith('YOUR_') && !firebaseConfig.appId.includes('ضع_');
+
+    if(!configured || !window.firebase){
+      o
